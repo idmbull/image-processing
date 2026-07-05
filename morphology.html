@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="vi" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morphology Laboratory Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- MathJax for LaTeX Formulas -->
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#f97316', // Orange 500
+                        'primary-dark': '#ea580c',
+                        surface: 'var(--surface)',
+                        'surface-alt': 'var(--surface-alt)',
+                        border: 'var(--border)',
+                        text: 'var(--text)',
+                        'text-muted': 'var(--text-muted)'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --surface: #ffffff;
+            --surface-alt: #f3f4f6;
+            --border: #e5e7eb;
+            --text: #1f2937;
+            --text-muted: #6b7280;
+            --grid-line: #d1d5db;
+            --pixel-on: #f97316;
+            --pixel-off: #f5f5f5;
+            --kernel-overlay: rgba(156, 163, 175, 0.5);
+            --kernel-center: rgba(17, 24, 39, 0.9);
+        }
+        .dark {
+            --surface: #1f2937;
+            --surface-alt: #111827;
+            --border: #374151;
+            --text: #f9fafb;
+            --text-muted: #9ca3af;
+            --grid-line: #4b5563;
+            --pixel-on: #fb923c;
+            --pixel-off: #374151;
+            --kernel-overlay: rgba(255, 255, 255, 0.2);
+            --kernel-center: rgba(255, 255, 255, 0.9);
+        }
+        body { background-color: var(--surface-alt); color: var(--text); }
+        .panel { background-color: var(--surface); border-color: var(--border); }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark ::-webkit-scrollbar-thumb { background: #4b5563; }
+        
+        canvas { touch-action: none; cursor: crosshair; }
+        .overlay-canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+        .pan-cursor { cursor: grabbing !important; }
+        
+        /* Range slider styling */
+        input[type=range] { accent-color: var(--pixel-on); }
+        
+        .btn { padding: 0.5rem 1rem; border-radius: 0.5rem; font-weight: 500; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; font-size: 0.875rem; border: 1px solid transparent; cursor: pointer;}
+        .btn-primary { background-color: var(--pixel-on); color: white; }
+        .btn-primary:hover { opacity: 0.9; }
+        .btn-secondary { background-color: var(--surface-alt); color: var(--text); border-color: var(--border); }
+        .btn-secondary:hover { filter: brightness(0.95); }
+        .dark .btn-secondary:hover { filter: brightness(1.2); }
+        
+        .kernel-cell { width: 30px; height: 30px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-weight: bold; cursor: pointer; user-select: none; }
+        .k-val-1 { background-color: var(--pixel-on); color: white; }
+        .k-val-0 { background-color: var(--surface); color: var(--text-muted); }
+        .k-val--1 { background-color: #ef4444; color: white; } /* Background for Hit-Miss */
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden text-sm transition-colors duration-200">
+
+    <!-- Navbar -->
+    <header class="panel border-b px-4 py-3 flex justify-between items-center shrink-0 z-10 shadow-sm">
+        <div class="flex items-center gap-3">
+            <svg class="w-7 h-7 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+            <h1 class="text-xl font-bold tracking-tight">Morphology Lab <span class="text-xs font-normal bg-primary/10 text-primary px-2 py-0.5 rounded ml-2">PRO</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <button onclick="UI.toggleTheme()" class="p-2 rounded-full hover:bg-surface-alt transition text-text-muted">
+                <svg id="icon-sun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                <svg id="icon-moon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden">
+        
+        <!-- LEFT SIDEBAR: Tools & Kernel -->
+        <aside class="panel border-r w-full md:w-72 flex flex-col shrink-0 overflow-y-auto">
+            
+            <!-- Grid Tools -->
+            <div class="p-4 border-b border-[var(--border)]">
+                <h2 class="font-semibold mb-3 flex items-center justify-between">
+                    Input Image
+                    <span class="text-xs font-normal text-text-muted" id="lbl-grid-size">20x20</span>
+                </h2>
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <button class="btn btn-secondary text-xs py-1" onclick="InputController.clear()"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg> Clear</button>
+                    <button class="btn btn-secondary text-xs py-1" onclick="InputController.addNoise()"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg> Noise</button>
+                    <button class="btn btn-secondary text-xs py-1" onclick="InputController.undo()"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path></svg> Undo</button>
+                    <div class="relative w-full">
+                        <input type="file" id="file-upload" accept="image/png, image/jpeg" class="hidden" onchange="IOManager.handleFileUpload(event)">
+                        <button class="btn btn-secondary text-xs py-1 w-full" onclick="document.getElementById('file-upload').click()"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg> Import</button>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="text-xs text-text-muted mb-1 block">Presets</label>
+                    <select id="preset-select" class="w-full bg-surface-alt border border-[var(--border)] rounded p-1.5 text-xs text-text outline-none" onchange="InputController.loadPreset(this.value)">
+                        <option value="T">Shape: T</option>
+                        <option value="Square">Shape: Square with Hole</option>
+                        <option value="Circle">Shape: Circle</option>
+                        <option value="Cross">Shape: Cross</option>
+                        <option value="Text">Text: "A"</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="text-xs text-text-muted mb-1 block">Grid Size (W x H)</label>
+                    <div class="flex gap-2 items-end">
+                        <input type="number" id="inp-cols" value="20" min="5" max="150" class="w-full bg-surface-alt border border-[var(--border)] rounded p-1.5 text-xs outline-none" placeholder="Width">
+                        <span class="text-text-muted mb-1.5">x</span>
+                        <input type="number" id="inp-rows" value="20" min="5" max="150" class="w-full bg-surface-alt border border-[var(--border)] rounded p-1.5 text-xs outline-none" placeholder="Height">
+                        <button class="btn btn-secondary text-xs px-2 py-1.5 h-[30px]" onclick="InputController.applyGridSize()">Set</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kernel Editor -->
+            <div class="p-4 border-b border-[var(--border)] flex-1">
+                <h2 class="font-semibold mb-3 flex justify-between items-center">
+                    Kernel (Struct. Element)
+                </h2>
+                
+                <div class="flex gap-2 mb-3">
+                    <select id="k-size-select" class="bg-surface-alt border border-[var(--border)] rounded p-1 text-xs text-text outline-none" onchange="KernelController.changeSize(this.value)">
+                        <option value="3">3x3</option>
+                        <option value="5">5x5</option>
+                        <option value="7">7x7</option>
+                        <option value="9">9x9</option>
+                    </select>
+                    <select id="k-preset-select" class="flex-1 bg-surface-alt border border-[var(--border)] rounded p-1 text-xs text-text outline-none" onchange="KernelController.loadPreset(this.value)">
+                        <option value="square">Square</option>
+                        <option value="cross">Cross</option>
+                        <option value="diamond">Diamond</option>
+                        <option value="disk">Disk</option>
+                        <option value="hline">Horizontal Line</option>
+                        <option value="vline">Vertical Line</option>
+                        <option value="hitmiss_corner">HMT: Corner</option>
+                        <option value="hitmiss_endpoint">HMT: Endpoint</option>
+                    </select>
+                </div>
+
+                <div class="flex justify-center mb-3">
+                    <div id="kernel-editor" class="grid gap-0 bg-border p-px rounded">
+                        <!-- Kernel cells injected here -->
+                    </div>
+                </div>
+                
+                <div class="text-[10px] text-text-muted text-center mb-2 leading-tight">
+                    Click to cycle: <br>
+                    <span class="inline-block w-2 h-2 bg-primary rounded-sm mx-1"></span> Foreground (1) |
+                    <span class="inline-block w-2 h-2 bg-red-500 rounded-sm mx-1"></span> Background (-1) |
+                    <span class="inline-block w-2 h-2 bg-surface rounded-sm border border-[var(--border)] mx-1"></span> Don't care (0)
+                </div>
+                
+                <div class="flex gap-2">
+                    <button class="btn btn-secondary text-xs flex-1 py-1" onclick="KernelController.reset()"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg> Reset</button>
+                    <button class="btn btn-secondary text-xs flex-1 py-1" onclick="IOManager.exportKernel()"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg> Export</button>
+                </div>
+            </div>
+            
+        </aside>
+
+        <!-- CENTER AREA: Workspace & Canvases -->
+        <section class="flex-1 flex flex-col bg-surface-alt overflow-y-auto relative p-4">
+            
+            <!-- Top Controls (Algorithm & Player) -->
+            <div class="panel p-3 rounded-xl shadow-sm border border-[var(--border)] mb-4 flex flex-wrap gap-4 items-center justify-between">
+                
+                <div class="flex flex-col w-full md:w-64">
+                    <label class="text-xs text-text-muted mb-1 font-semibold uppercase tracking-wider">Algorithm</label>
+                    <select id="algo-select" class="w-full bg-surface-alt border border-[var(--border)] rounded p-2 text-sm text-text outline-none font-medium" onchange="Engine.selectAlgorithm(this.value)">
+                        <optgroup label="Basic Operations">
+                            <option value="erosion">Erosion (Co mòn)</option>
+                            <option value="dilation">Dilation (Giãn nở)</option>
+                            <option value="opening">Opening (Mở)</option>
+                            <option value="closing">Closing (Đóng)</option>
+                        </optgroup>
+                        <optgroup label="Edge & Gradient">
+                            <option value="boundary">Boundary Extraction</option>
+                            <option value="gradient_morph">Morphological Gradient</option>
+                            <option value="gradient_int">Internal Gradient</option>
+                            <option value="gradient_ext">External Gradient</option>
+                        </optgroup>
+                        <optgroup label="Topography">
+                            <option value="top_hat">Top Hat Transform</option>
+                            <option value="black_hat">Black Hat Transform</option>
+                        </optgroup>
+                        <optgroup label="Advanced & Hit-Miss">
+                            <option value="hit_or_miss">Hit-or-Miss Transform</option>
+                            <option value="thinning">Thinning (1 pass)</option>
+                            <option value="thickening">Thickening (1 pass)</option>
+                            <option value="endpoint">Endpoint Detection</option>
+                        </optgroup>
+                        <optgroup label="Filters">
+                            <option value="remove_isolated">Remove Isolated Pixels</option>
+                            <option value="majority">Majority Filter</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button class="btn btn-secondary px-3" onclick="Engine.stepBackward()" title="Step Backward"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg></button>
+                    
+                    <button id="btn-play" class="btn btn-primary px-6" onclick="Engine.togglePlay()">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                        <span>Play</span>
+                    </button>
+                    
+                    <button class="btn btn-secondary px-3" onclick="Engine.stepForward()" title="Step Forward"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></button>
+                    
+                    <button class="btn btn-secondary px-3" onclick="Engine.stop()" title="Stop & Reset"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0zM9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"></path></svg></button>
+                </div>
+
+                <div class="flex flex-col w-32">
+                    <label class="text-[10px] text-text-muted mb-1 flex justify-between">
+                        <span>Speed</span>
+                        <span id="lbl-speed">Normal</span>
+                    </label>
+                    <input type="range" id="speed-slider" min="0" max="500" value="50" class="w-full h-1" style="direction: rtl;" onchange="Engine.updateSpeed(this.value)">
+                </div>
+            </div>
+
+            <!-- Canvas Grid Area -->
+            <div class="flex flex-col xl:flex-row gap-6 justify-center items-center xl:items-start flex-1 min-h-0 overflow-y-auto">
+                
+                <!-- Input Canvas -->
+                <div class="panel p-3 rounded-xl shadow-sm border border-[var(--border)] flex flex-col items-center">
+                    <div class="w-full flex justify-between items-center mb-2">
+                        <h3 class="font-semibold text-sm">Input Image $A$</h3>
+                        <span class="text-[10px] text-text-muted bg-surface-alt px-1.5 py-0.5 rounded border border-[var(--border)]">Scroll: Zoom | Right/Shift+Drag: Pan</span>
+                    </div>
+                    <div class="relative rounded overflow-hidden border border-[var(--grid-line)] bg-[var(--surface-alt)]" style="box-shadow: inset 0 0 10px rgba(0,0,0,0.05); width: 360px; height: 360px;">
+                        <canvas id="cvs-in" width="360" height="360" class="absolute top-0 left-0"></canvas>
+                        <canvas id="cvs-in-overlay" width="360" height="360" class="overlay-canvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Zoom Controls & Arrow -->
+                <div class="flex xl:flex-col gap-2 items-center justify-center my-2 xl:my-0 xl:mt-24">
+                    <button class="p-2 bg-surface text-text-muted border border-[var(--border)] rounded shadow-sm hover:bg-surface-alt hover:text-primary transition" onclick="ViewportController.zoom(0.2)" title="Zoom In">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path></svg>
+                    </button>
+                    <span id="lbl-zoom" class="text-xs font-mono text-text-muted w-12 text-center">100%</span>
+                    <button class="p-2 bg-surface text-text-muted border border-[var(--border)] rounded shadow-sm hover:bg-surface-alt hover:text-primary transition" onclick="ViewportController.zoom(-0.2)" title="Zoom Out">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7"></path></svg>
+                    </button>
+                    <button class="p-2 bg-surface text-text-muted border border-[var(--border)] rounded shadow-sm hover:bg-surface-alt mt-1 transition" onclick="ViewportController.reset()" title="Reset View">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+                    </button>
+                    
+                    <svg class="w-8 h-8 text-border hidden xl:block mt-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                </div>
+
+                <!-- Output Canvas -->
+                <div class="panel p-3 rounded-xl shadow-sm border border-[var(--border)] flex flex-col items-center">
+                    <div class="w-full flex justify-between items-center mb-2">
+                        <h3 class="font-semibold text-sm">Output Image $C$</h3>
+                        <div class="flex gap-1">
+                            <button class="text-[10px] bg-primary/10 text-primary hover:bg-primary/20 px-2 py-0.5 rounded transition" onclick="InputController.copyOutputToInput()">Use as Input</button>
+                            <button class="text-[10px] bg-surface-alt text-text hover:brightness-95 px-2 py-0.5 rounded border border-[var(--border)] transition" onclick="IOManager.exportResult()">Export PNG</button>
+                        </div>
+                    </div>
+                    <div class="relative rounded overflow-hidden border border-[var(--grid-line)] bg-[var(--surface-alt)]" style="box-shadow: inset 0 0 10px rgba(0,0,0,0.05); width: 360px; height: 360px;">
+                        <canvas id="cvs-out" width="360" height="360" class="absolute top-0 left-0"></canvas>
+                        <canvas id="cvs-out-overlay" width="360" height="360" class="overlay-canvas"></canvas>
+                    </div>
+                </div>
+
+            </div>
+            
+            <!-- Progress / Status bar -->
+            <div class="mt-4 panel p-2 rounded-lg border border-[var(--border)] flex justify-between items-center text-xs">
+                <div class="flex items-center gap-2">
+                    <span id="status-badge" class="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 px-2 py-0.5 rounded font-medium">Ready</span>
+                    <span id="status-text" class="text-text-muted">Select an algorithm and press Play.</span>
+                </div>
+                <div class="flex gap-4 text-text-muted">
+                    <span>Pass: <b id="stat-pass" class="text-text">0/0</b></span>
+                    <span>Pixel: <b id="stat-pixel" class="text-text">0/0</b></span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- RIGHT SIDEBAR: Info, Math, Trace -->
+        <aside class="panel border-l w-full md:w-80 flex flex-col shrink-0 overflow-y-auto">
+            
+            <div class="p-4 border-b border-[var(--border)] bg-surface-alt/50">
+                <h2 id="info-title" class="text-lg font-bold text-primary mb-1">Erosion</h2>
+                <div id="info-math" class="text-lg mb-2 overflow-x-auto overflow-y-hidden py-1">
+                    $$C = A \ominus B$$
+                </div>
+                <p id="info-desc" class="text-xs text-text-muted leading-relaxed">
+                    Shrinks the image objects. A pixel is kept only if the kernel completely fits inside the object foreground.
+                </p>
+            </div>
+
+            <!-- Logic Trace Viewer -->
+            <div class="p-4 flex-1 flex flex-col">
+                <h3 class="font-semibold text-sm mb-3 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path></svg>
+                    Execution Trace
+                </h3>
+                
+                <div class="flex-1 border border-[var(--border)] rounded-lg bg-surface-alt p-3 flex flex-col items-center justify-center relative">
+                    <div id="trace-empty" class="text-xs text-text-muted text-center absolute inset-0 flex items-center justify-center">
+                        Press Play to view real-time logic
+                    </div>
+                    
+                    <div id="trace-content" class="hidden flex-col items-center w-full gap-4">
+                        
+                        <div class="flex justify-between w-full items-center">
+                            <div class="flex flex-col items-center gap-1">
+                                <span class="text-[10px] font-semibold text-text-muted">Image Patch</span>
+                                <div id="trace-img" class="grid gap-px bg-border p-px rounded shadow-sm border border-[var(--border)]"></div>
+                            </div>
+                            
+                            <span class="text-xl font-bold text-text-muted" id="trace-op-symbol">$\cap$</span>
+                            
+                            <div class="flex flex-col items-center gap-1">
+                                <span class="text-[10px] font-semibold text-text-muted">Kernel</span>
+                                <div id="trace-kernel" class="grid gap-px bg-border p-px rounded shadow-sm border border-[var(--border)]"></div>
+                            </div>
+                        </div>
+
+                        <div class="w-full h-px bg-border my-2"></div>
+
+                        <div class="flex items-center justify-between w-full px-2">
+                            <span class="text-xs font-semibold">Condition:</span>
+                            <span id="trace-condition" class="text-xs font-mono bg-surface px-2 py-1 rounded border border-[var(--border)]">...</span>
+                        </div>
+                        
+                        <div class="flex items-center justify-between w-full px-2">
+                            <span class="text-xs font-semibold">Result Pixel:</span>
+                            <div id="trace-result" class="w-6 h-6 rounded border border-[var(--border)] bg-surface"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="p-4 border-t border-[var(--border)] text-xs text-text-muted flex justify-between">
+                <span>Morphology Lab Pro v1.2</span>
+                <span>Vanilla JS</span>
+            </div>
+        </aside>
+
+    </main>
+
+    <script>
+        /**
+         * MORPHOLOGY LABORATORY PRO
+         * Architecture: MVC + Data-driven Macro Interpreter + Scalable Canvas
+         * Author: Gemini (Simulated Senior Full Stack)
+         */
+
+        // ==========================================
+        // 1. DATA MODELS & CONFIGURATION
+        // ==========================================
+        const CONFIG = {
+            CVS_SIZE: 360,
+            COLORS: {
+                BG: getComputedStyle(document.documentElement).getPropertyValue('--pixel-off').trim(),
+                FG: getComputedStyle(document.documentElement).getPropertyValue('--pixel-on').trim(),
+                GRID: getComputedStyle(document.documentElement).getPropertyValue('--grid-line').trim(),
+                K_OVERLAY: getComputedStyle(document.documentElement).getPropertyValue('--kernel-overlay').trim(),
+                K_CENTER: getComputedStyle(document.documentElement).getPropertyValue('--kernel-center').trim(),
+                TRACE_MATCH: '#22c55e', // green-500
+                TRACE_MISS: '#ef4444'   // red-500
+            }
+        };
+
+        const State = {
+            rows: 20,
+            cols: 20,
+            kernelSize: 3,
+            inputGrid: [],
+            outputGrid: [],
+            tempGrid1: [], // For intermediate macro steps
+            tempGrid2: [],
+            kernelGrid: [], // values: 1 (fg), -1 (bg), 0 (dc)
+            history: [],
+            algo: 'erosion',
+            viewport: {
+                zoom: 1.0,
+                panX: 0,
+                panY: 0
+            },
+            anim: {
+                playing: false,
+                speed: 50, // ms delay
+                r: 0,
+                c: 0,
+                passIndex: 0,
+                timer: null,
+                macroDef: null // Holds the definition of current algorithm
+            },
+            updateColors() {
+                CONFIG.COLORS.BG = getComputedStyle(document.body).getPropertyValue('--pixel-off').trim();
+                CONFIG.COLORS.FG = getComputedStyle(document.body).getPropertyValue('--pixel-on').trim();
+                CONFIG.COLORS.GRID = getComputedStyle(document.body).getPropertyValue('--grid-line').trim();
+                CONFIG.COLORS.K_OVERLAY = getComputedStyle(document.body).getPropertyValue('--kernel-overlay').trim();
+                CONFIG.COLORS.K_CENTER = getComputedStyle(document.body).getPropertyValue('--kernel-center').trim();
+            }
+        };
+
+        // ==========================================
+        // 2. ALGORITHMS DICTIONARY (Macro Scripts)
+        // ==========================================
+        const ALGORITHMS = {
+            'erosion': {
+                name: 'Erosion', formula: 'C = A \\ominus B',
+                desc: 'Shrinks objects. Pixel is 1 if Kernel fully matches foreground.',
+                passes: [{ op: 'erode', src: 'IN', dest: 'OUT' }]
+            },
+            'dilation': {
+                name: 'Dilation', formula: 'C = A \\oplus B',
+                desc: 'Expands objects. Pixel is 1 if Kernel hits at least one foreground pixel.',
+                passes: [{ op: 'dilate', src: 'IN', dest: 'OUT' }]
+            },
+            'opening': {
+                name: 'Opening', formula: 'C = (A \\ominus B) \\oplus B',
+                desc: 'Erosion followed by Dilation. Removes small noise, smooths contours, breaks narrow bridges.',
+                passes: [
+                    { op: 'erode', src: 'IN', dest: 'T1' },
+                    { op: 'dilate', src: 'T1', dest: 'OUT' }
+                ]
+            },
+            'closing': {
+                name: 'Closing', formula: 'C = (A \\oplus B) \\ominus B',
+                desc: 'Dilation followed by Erosion. Fills small holes and gaps, smooths contours.',
+                passes: [
+                    { op: 'dilate', src: 'IN', dest: 'T1' },
+                    { op: 'erode', src: 'T1', dest: 'OUT' }
+                ]
+            },
+            'boundary': {
+                name: 'Boundary Extraction', formula: 'C = A - (A \\ominus B)',
+                desc: 'Extracts the inner boundary of objects.',
+                passes: [
+                    { op: 'erode', src: 'IN', dest: 'T1' },
+                    { op: 'subtract', src1: 'IN', src2: 'T1', dest: 'OUT' }
+                ]
+            },
+            'gradient_morph': {
+                name: 'Morphological Gradient', formula: 'C = (A \\oplus B) - (A \\ominus B)',
+                desc: 'Highlights sharp gray-level transitions (edges).',
+                passes: [
+                    { op: 'dilate', src: 'IN', dest: 'T1' },
+                    { op: 'erode', src: 'IN', dest: 'T2' },
+                    { op: 'subtract', src1: 'T1', src2: 'T2', dest: 'OUT' }
+                ]
+            },
+            'gradient_int': {
+                name: 'Internal Gradient', formula: 'C = A - (A \\ominus B)',
+                desc: 'Same as boundary extraction.',
+                passes: [
+                    { op: 'erode', src: 'IN', dest: 'T1' },
+                    { op: 'subtract', src1: 'IN', src2: 'T1', dest: 'OUT' }
+                ]
+            },
+            'gradient_ext': {
+                name: 'External Gradient', formula: 'C = (A \\oplus B) - A',
+                desc: 'Outer boundary of objects.',
+                passes: [
+                    { op: 'dilate', src: 'IN', dest: 'T1' },
+                    { op: 'subtract', src1: 'T1', src2: 'IN', dest: 'OUT' }
+                ]
+            },
+            'top_hat': {
+                name: 'Top Hat Transform', formula: 'C = A - (A \\circ B)',
+                desc: 'Extracts small elements and details (smaller than kernel) from image.',
+                passes: [
+                    { op: 'erode', src: 'IN', dest: 'T1' },
+                    { op: 'dilate', src: 'T1', dest: 'T2' }, // T2 is now Opening
+                    { op: 'subtract', src1: 'IN', src2: 'T2', dest: 'OUT' }
+                ]
+            },
+            'black_hat': {
+                name: 'Black Hat Transform', formula: 'C = (A \\bullet B) - A',
+                desc: 'Extracts dark elements on a bright background.',
+                passes: [
+                    { op: 'dilate', src: 'IN', dest: 'T1' },
+                    { op: 'erode', src: 'T1', dest: 'T2' }, // T2 is now Closing
+                    { op: 'subtract', src1: 'T2', src2: 'IN', dest: 'OUT' }
+                ]
+            },
+            'hit_or_miss': {
+                name: 'Hit-or-Miss Transform', formula: 'C = A \\circledast B',
+                desc: 'Finds exact matches of the kernel pattern (using 1, -1, 0 states).',
+                passes: [{ op: 'hitmiss', src: 'IN', dest: 'OUT' }]
+            },
+            'thinning': {
+                name: 'Thinning (1 Pass)', formula: 'C = A - (A \\circledast B)',
+                desc: 'Subtracts the Hit-or-Miss result. Reduces objects to lines.',
+                passes: [
+                    { op: 'hitmiss', src: 'IN', dest: 'T1' },
+                    { op: 'subtract', src1: 'IN', src2: 'T1', dest: 'OUT' }
+                ]
+            },
+            'thickening': {
+                name: 'Thickening (1 Pass)', formula: 'C = A \\cup (A \\circledast B)',
+                desc: 'Adds the Hit-or-Miss result.',
+                passes: [
+                    { op: 'hitmiss', src: 'IN', dest: 'T1' },
+                    { op: 'union', src1: 'IN', src2: 'T1', dest: 'OUT' }
+                ]
+            },
+            'endpoint': {
+                name: 'Endpoint Detection', formula: 'C = A \\circledast B_{end}',
+                desc: 'Finds endpoints of lines (requires specific endpoint kernel mask).',
+                passes: [{ op: 'hitmiss', src: 'IN', dest: 'OUT' }] 
+            },
+            'remove_isolated': {
+                name: 'Remove Isolated Pixels', formula: 'Filter',
+                desc: 'Removes pixels that have no 8-connected neighbors.',
+                passes: [{ op: 'custom_filter_isolated', src: 'IN', dest: 'OUT' }]
+            },
+            'majority': {
+                name: 'Majority Filter', formula: 'Filter',
+                desc: 'Pixel becomes 1 if 5 or more pixels in 3x3 neighborhood are 1.',
+                passes: [{ op: 'custom_filter_majority', src: 'IN', dest: 'OUT' }]
+            }
+        };
+
+        // ==========================================
+        // 3. UTILITIES & MATH
+        // ==========================================
+        const Utils = {
+            createGrid: (rows, cols, initVal=0) => Array.from({length: rows}, () => Array(cols).fill(initVal)),
+            copyGrid: (src, dest) => {
+                if (!src || !dest || src.length === 0 || dest.length === 0) return;
+                let rLimit = Math.min(src.length, dest.length);
+                let cLimit = Math.min(src[0].length, dest[0].length);
+                for(let r=0; r<rLimit; r++)
+                    for(let c=0; c<cLimit; c++)
+                        dest[r][c] = src[r][c];
+            },
+            getGridRef: (name) => {
+                switch(name) {
+                    case 'IN': return State.inputGrid;
+                    case 'OUT': return State.outputGrid;
+                    case 'T1': return State.tempGrid1;
+                    case 'T2': return State.tempGrid2;
+                    default: return State.outputGrid;
+                }
+            },
+            saveHistory: () => {
+                if(State.history.length > 20) State.history.shift();
+                const copy = Utils.createGrid(State.rows, State.cols);
+                Utils.copyGrid(State.inputGrid, copy);
+                State.history.push({ r: State.rows, c: State.cols, data: copy });
+            }
+        };
+
+        // ==========================================
+        // 4. CORE ENGINE (Logic operations)
+        // ==========================================
+        const MorphLogic = {
+            evalPixel(opType, srcGrid, r, c) {
+                let kCenter = Math.floor(State.kernelSize / 2);
+                let matchErode = true;
+                let matchDilate = false;
+                let matchHitMiss = true;
+                
+                let logData = { kVals: [], inVals: [], match: false };
+
+                for (let kr = 0; kr < State.kernelSize; kr++) {
+                    for (let kc = 0; kc < State.kernelSize; kc++) {
+                        let kVal = State.kernelGrid[kr][kc];
+                        if (kVal === 0) continue; 
+
+                        let ir = r + kr - kCenter;
+                        let ic = c + kc - kCenter;
+                        
+                        let inVal = (ir >= 0 && ir < State.rows && ic >= 0 && ic < State.cols) ? srcGrid[ir][ic] : 0;
+                        
+                        logData.inVals.push(inVal);
+                        logData.kVals.push(kVal);
+
+                        if (opType === 'erode') {
+                            if (kVal === 1 && inVal === 0) matchErode = false;
+                        } 
+                        else if (opType === 'dilate') {
+                            if (kVal === 1 && inVal === 1) matchDilate = true;
+                        }
+                        else if (opType === 'hitmiss') {
+                            if (kVal === 1 && inVal === 0) matchHitMiss = false;
+                            if (kVal === -1 && inVal === 1) matchHitMiss = false;
+                        }
+                    }
+                }
+                
+                let result = 0;
+                if (opType === 'erode') result = matchErode ? 1 : 0;
+                if (opType === 'dilate') result = matchDilate ? 1 : 0;
+                if (opType === 'hitmiss') result = matchHitMiss ? 1 : 0;
+                
+                logData.match = result === 1;
+                return { val: result, log: logData };
+            },
+
+            evalMath(opType, src1Grid, src2Grid, r, c) {
+                let v1 = src1Grid[r][c];
+                let v2 = src2Grid ? src2Grid[r][c] : 0;
+                if (opType === 'subtract') return Math.max(0, v1 - v2);
+                if (opType === 'union') return (v1 || v2) ? 1 : 0;
+                if (opType === 'intersect') return (v1 && v2) ? 1 : 0;
+                return 0;
+            },
+
+            evalFilter(opType, srcGrid, r, c) {
+                let sum = 0;
+                let center = srcGrid[r][c];
+                for(let ir=r-1; ir<=r+1; ir++){
+                    for(let ic=c-1; ic<=c+1; ic++){
+                        if(ir>=0 && ir<State.rows && ic>=0 && ic<State.cols){
+                            if(!(ir===r && ic===c)) sum += srcGrid[ir][ic];
+                        }
+                    }
+                }
+                if (opType === 'custom_filter_isolated') return (center === 1 && sum === 0) ? 0 : center;
+                if (opType === 'custom_filter_majority') return (sum + center >= 5) ? 1 : 0;
+                return center;
+            }
+        };
+
+        // ==========================================
+        // 5. ANIMATION & EXECUTION CONTROLLER
+        // ==========================================
+        const Engine = {
+            selectAlgorithm(algoKey) {
+                State.algo = algoKey;
+                const def = ALGORITHMS[algoKey];
+                document.getElementById('info-title').innerText = def.name;
+                document.getElementById('info-desc').innerText = def.desc;
+                
+                const mathEl = document.getElementById('info-math');
+                mathEl.innerHTML = `$$${def.formula}$$`;
+                if(window.MathJax) MathJax.typesetPromise([mathEl]);
+                
+                Engine.stop();
+            },
+
+            togglePlay() {
+                if(State.anim.playing) {
+                    Engine.pause();
+                } else {
+                    Engine.play();
+                }
+            },
+
+            play() {
+                if(State.anim.r === 0 && State.anim.c === 0 && State.anim.passIndex === 0 && !State.anim.playing) {
+                    State.anim.macroDef = ALGORITHMS[State.algo].passes;
+                    State.outputGrid = Utils.createGrid(State.rows, State.cols);
+                    State.tempGrid1 = Utils.createGrid(State.rows, State.cols);
+                    State.tempGrid2 = Utils.createGrid(State.rows, State.cols);
+                }
+                State.anim.playing = true;
+                UI.updatePlayBtn(true);
+                UI.setStatus('Running', 'text-primary');
+                document.getElementById('trace-empty').classList.add('hidden');
+                document.getElementById('trace-content').classList.remove('hidden');
+                Engine.loop();
+            },
+
+            pause() {
+                State.anim.playing = false;
+                clearTimeout(State.anim.timer);
+                UI.updatePlayBtn(false);
+                UI.setStatus('Paused', 'text-blue-500');
+                Render.all();
+            },
+
+            stop() {
+                State.anim.playing = false;
+                clearTimeout(State.anim.timer);
+                State.anim.r = 0;
+                State.anim.c = 0;
+                State.anim.passIndex = 0;
+                State.anim.macroDef = null;
+                State.outputGrid = Utils.createGrid(State.rows, State.cols);
+                UI.updatePlayBtn(false);
+                UI.setStatus('Ready', 'text-text-muted');
+                UI.updateStats(0, 0);
+                document.getElementById('trace-empty').classList.remove('hidden');
+                document.getElementById('trace-content').classList.add('hidden');
+                Render.all();
+            },
+
+            stepForward() {
+                if(State.anim.playing) Engine.pause();
+                if(!State.anim.macroDef) {
+                    State.anim.macroDef = ALGORITHMS[State.algo].passes;
+                    document.getElementById('trace-empty').classList.add('hidden');
+                    document.getElementById('trace-content').classList.remove('hidden');
+                }
+                Engine.processPixel();
+            },
+
+            stepBackward() {
+                if(State.anim.playing) Engine.pause();
+                if(State.anim.r === 0 && State.anim.c === 0 && State.anim.passIndex === 0) return;
+                
+                let targetPass = State.anim.passIndex;
+                let targetR = State.anim.r;
+                let targetC = State.anim.c - 1;
+                
+                if(targetC < 0) { targetC = State.cols - 1; targetR--; }
+                if(targetR < 0) { targetR = State.rows - 1; targetPass--; }
+                if(targetPass < 0) { Engine.stop(); return; }
+
+                Engine.stop();
+                State.anim.macroDef = ALGORITHMS[State.algo].passes;
+                
+                while(State.anim.passIndex < targetPass || (State.anim.passIndex === targetPass && State.anim.r <= targetR && State.anim.c <= targetC)) {
+                    if(State.anim.passIndex === targetPass && State.anim.r === targetR && State.anim.c === targetC) break;
+                    Engine.processPixel(true); 
+                }
+                Engine.processPixel(false); 
+            },
+
+            loop() {
+                if(!State.anim.playing) return;
+                Engine.processPixel();
+                
+                if(State.anim.playing) {
+                    State.anim.timer = setTimeout(() => Engine.loop(), State.anim.speed);
+                }
+            },
+
+            processPixel(silent = false) {
+                if(State.anim.passIndex >= State.anim.macroDef.length) {
+                    Engine.finish();
+                    return;
+                }
+
+                let pass = State.anim.macroDef[State.anim.passIndex];
+                let src1 = Utils.getGridRef(pass.src || pass.src1);
+                let dest = Utils.getGridRef(pass.dest);
+                let r = State.anim.r;
+                let c = State.anim.c;
+
+                let res = 0;
+                let logData = null;
+
+                if (['erode', 'dilate', 'hitmiss'].includes(pass.op)) {
+                    let out = MorphLogic.evalPixel(pass.op, src1, r, c);
+                    res = out.val;
+                    logData = out.log;
+                } else if (pass.op.startsWith('custom_filter')) {
+                    res = MorphLogic.evalFilter(pass.op, src1, r, c);
+                } else {
+                    let src2 = Utils.getGridRef(pass.src2);
+                    for(let mr=0; mr<State.rows; mr++){
+                        for(let mc=0; mc<State.cols; mc++){
+                            dest[mr][mc] = MorphLogic.evalMath(pass.op, src1, src2, mr, mc);
+                        }
+                    }
+                    r = State.rows - 1;
+                    c = State.cols - 1; 
+                }
+
+                if(['erode', 'dilate', 'hitmiss', 'custom_filter_isolated', 'custom_filter_majority'].includes(pass.op)) {
+                    dest[r][c] = res;
+                }
+
+                State.anim.c++;
+                if (State.anim.c >= State.cols) {
+                    State.anim.c = 0;
+                    State.anim.r++;
+                }
+
+                if (State.anim.r >= State.rows) {
+                    State.anim.r = 0;
+                    State.anim.passIndex++;
+                    if(State.anim.passIndex >= State.anim.macroDef.length && pass.dest !== 'OUT') {
+                        Utils.copyGrid(dest, State.outputGrid);
+                    }
+                }
+
+                if(!silent) {
+                    Render.all();
+                    UI.updateStats(State.anim.passIndex, (State.anim.r * State.cols + State.anim.c));
+                    if(logData && pass.src === 'IN') {
+                        UI.updateTrace(logData, pass.op, src1, r, c);
+                    }
+                }
+
+                if(State.anim.passIndex >= State.anim.macroDef.length) Engine.finish();
+            },
+
+            finish() {
+                State.anim.playing = false;
+                clearTimeout(State.anim.timer);
+                UI.updatePlayBtn(false);
+                UI.setStatus('Completed', 'text-green-600');
+                Render.all();
+            },
+            
+            updateSpeed(val) {
+                State.anim.speed = 500 - parseInt(val); 
+                let lbl = State.anim.speed > 300 ? 'Slow' : State.anim.speed > 100 ? 'Normal' : 'Fast';
+                document.getElementById('lbl-speed').innerText = lbl;
+            }
+        };
+
+        // ==========================================
+        // 6. VIEWPORT & ZOOM CONTROLLER
+        // ==========================================
+        const ViewportController = {
+            isPanning: false,
+            startX: 0, startY: 0,
+            initPanX: 0, initPanY: 0,
+
+            reset() {
+                State.viewport.zoom = 1;
+                State.viewport.panX = 0;
+                State.viewport.panY = 0;
+                UI.updateZoomLabel();
+                Render.all();
+            },
+
+            zoom(delta) {
+                let newZoom = State.viewport.zoom * (1 + delta);
+                newZoom = Math.max(0.1, Math.min(20, newZoom));
+                if (newZoom !== State.viewport.zoom) {
+                    State.viewport.zoom = newZoom;
+                    UI.updateZoomLabel();
+                    Render.all();
+                }
+            },
+
+            handleWheel(e) {
+                e.preventDefault();
+                const zoomSensitivity = 0.1;
+                const delta = e.deltaY < 0 ? zoomSensitivity : -zoomSensitivity;
+                let newZoom = State.viewport.zoom * (1 + delta);
+                newZoom = Math.max(0.1, Math.min(20, newZoom));
+
+                if (newZoom !== State.viewport.zoom) {
+                    const rect = e.target.getBoundingClientRect();
+                    const mx = e.clientX - rect.left;
+                    const my = e.clientY - rect.top;
+
+                    // Point under mouse before zoom
+                    const oldOffX = Render.layout.offX;
+                    const oldOffY = Render.layout.offY;
+                    const oldCellSz = Render.layout.cellSz;
+                    const gx = (mx - oldOffX) / oldCellSz;
+                    const gy = (my - oldOffY) / oldCellSz;
+
+                    State.viewport.zoom = newZoom;
+                    Render.updateLayout();
+
+                    // Adjust pan to keep point under mouse
+                    const newCellSz = Render.layout.cellSz;
+                    const targetOffX = mx - gx * newCellSz;
+                    const targetOffY = my - gy * newCellSz;
+
+                    const baseOffX = (CONFIG.CVS_SIZE - (State.cols * newCellSz)) / 2;
+                    const baseOffY = (CONFIG.CVS_SIZE - (State.rows * newCellSz)) / 2;
+
+                    State.viewport.panX = targetOffX - baseOffX;
+                    State.viewport.panY = targetOffY - baseOffY;
+
+                    UI.updateZoomLabel();
+                    Render.all();
+                }
+            },
+
+            startPan(e) {
+                this.isPanning = true;
+                this.startX = e.clientX;
+                this.startY = e.clientY;
+                this.initPanX = State.viewport.panX;
+                this.initPanY = State.viewport.panY;
+                
+                document.getElementById('cvs-in').classList.add('pan-cursor');
+                document.getElementById('cvs-out').classList.add('pan-cursor');
+            },
+
+            pan(e) {
+                if (!this.isPanning) return;
+                State.viewport.panX = this.initPanX + (e.clientX - this.startX);
+                State.viewport.panY = this.initPanY + (e.clientY - this.startY);
+                Render.all();
+            },
+
+            endPan(e) {
+                if (this.isPanning) {
+                    this.isPanning = false;
+                    document.getElementById('cvs-in').classList.remove('pan-cursor');
+                    document.getElementById('cvs-out').classList.remove('pan-cursor');
+                }
+            }
+        };
+
+        // ==========================================
+        // 7. RENDERER (Canvas API)
+        // ==========================================
+        const Render = {
+            ctxIn: document.getElementById('cvs-in').getContext('2d'),
+            ctxInOv: document.getElementById('cvs-in-overlay').getContext('2d'),
+            ctxOut: document.getElementById('cvs-out').getContext('2d'),
+            ctxOutOv: document.getElementById('cvs-out-overlay').getContext('2d'),
+            
+            layout: { cellSz: 0, offX: 0, offY: 0 },
+            
+            updateLayout() {
+                let baseCellSz = Math.min(CONFIG.CVS_SIZE / State.cols, CONFIG.CVS_SIZE / State.rows);
+                this.layout.cellSz = baseCellSz * State.viewport.zoom;
+                let drawW = State.cols * this.layout.cellSz;
+                let drawH = State.rows * this.layout.cellSz;
+                this.layout.offX = (CONFIG.CVS_SIZE - drawW) / 2 + State.viewport.panX;
+                this.layout.offY = (CONFIG.CVS_SIZE - drawH) / 2 + State.viewport.panY;
+            },
+
+            grid(ctx, gridData) {
+                if (!gridData || gridData.length === 0 || !gridData[0]) return; 
+                
+                ctx.clearRect(0, 0, CONFIG.CVS_SIZE, CONFIG.CVS_SIZE);
+                ctx.fillStyle = CONFIG.COLORS.BG;
+                
+                let drawW = State.cols * this.layout.cellSz;
+                let drawH = State.rows * this.layout.cellSz;
+                ctx.fillRect(this.layout.offX, this.layout.offY, drawW, drawH);
+
+                ctx.strokeStyle = CONFIG.COLORS.GRID;
+                ctx.lineWidth = 1;
+
+                ctx.beginPath();
+                for (let r = 0; r < State.rows; r++) {
+                    for (let c = 0; c < State.cols; c++) {
+                        let x = this.layout.offX + c * this.layout.cellSz;
+                        let y = this.layout.offY + r * this.layout.cellSz;
+                        if (gridData[r][c] === 1) {
+                            ctx.fillStyle = CONFIG.COLORS.FG;
+                            ctx.fillRect(x, y, this.layout.cellSz, this.layout.cellSz);
+                        }
+                        ctx.rect(x, y, this.layout.cellSz, this.layout.cellSz);
+                    }
+                }
+                ctx.stroke();
+            },
+
+            overlays() {
+                if (!this.ctxInOv || !this.ctxOutOv) return;
+                
+                this.ctxInOv.clearRect(0, 0, CONFIG.CVS_SIZE, CONFIG.CVS_SIZE);
+                this.ctxOutOv.clearRect(0, 0, CONFIG.CVS_SIZE, CONFIG.CVS_SIZE);
+
+                if (!State.anim.macroDef || State.anim.passIndex >= State.anim.macroDef.length) return;
+                
+                let pass = State.anim.macroDef[State.anim.passIndex];
+                let r = State.anim.r, c = State.anim.c;
+                
+                let activeX = this.layout.offX + c * this.layout.cellSz;
+                let activeY = this.layout.offY + r * this.layout.cellSz;
+
+                // Draw active pixel outline on output
+                this.ctxOutOv.strokeStyle = 'red';
+                this.ctxOutOv.lineWidth = 2;
+                this.ctxOutOv.strokeRect(activeX, activeY, this.layout.cellSz, this.layout.cellSz);
+
+                // Draw Kernel footprint on Source
+                if (['erode', 'dilate', 'hitmiss', 'custom_filter_isolated', 'custom_filter_majority'].includes(pass.op)) {
+                    let kCenter = Math.floor(State.kernelSize / 2);
+                    this.ctxInOv.fillStyle = CONFIG.COLORS.K_OVERLAY;
+                    
+                    for (let kr = 0; kr < State.kernelSize; kr++) {
+                        for (let kc = 0; kc < State.kernelSize; kc++) {
+                            if (State.kernelGrid[kr][kc] !== 0) { 
+                                let ir = r + kr - kCenter, ic = c + kc - kCenter;
+                                if (ir >= 0 && ir < State.rows && ic >= 0 && ic < State.cols) {
+                                    let ix = this.layout.offX + ic * this.layout.cellSz;
+                                    let iy = this.layout.offY + ir * this.layout.cellSz;
+                                    this.ctxInOv.fillRect(ix, iy, this.layout.cellSz, this.layout.cellSz);
+                                }
+                            }
+                        }
+                    }
+                    this.ctxInOv.strokeStyle = CONFIG.COLORS.K_CENTER;
+                    this.ctxInOv.strokeRect(activeX, activeY, this.layout.cellSz, this.layout.cellSz);
+                }
+            },
+
+            kernelEditor() {
+                const container = document.getElementById('kernel-editor');
+                if (!container || !State.kernelGrid || State.kernelGrid.length === 0) return;
+                
+                container.style.gridTemplateColumns = `repeat(${State.kernelSize}, 1fr)`;
+                container.innerHTML = '';
+                
+                for(let r=0; r<State.kernelSize; r++){
+                    for(let c=0; c<State.kernelSize; c++){
+                        let val = State.kernelGrid[r][c];
+                        let div = document.createElement('div');
+                        div.className = `kernel-cell k-val-${val}`;
+                        div.innerText = val === 1 ? '1' : val === -1 ? '-1' : '0';
+                        div.onclick = () => KernelController.cycleCell(r, c);
+                        container.appendChild(div);
+                    }
+                }
+            },
+
+            all() {
+                this.updateLayout();
+                this.grid(this.ctxIn, State.inputGrid);
+                this.grid(this.ctxOut, State.outputGrid);
+                this.overlays();
+            }
+        };
+
+        // ==========================================
+        // 8. UI & INTERACTION CONTROLLERS
+        // ==========================================
+        const UI = {
+            init() {
+                State.updateColors();
+                
+                const cvsIn = document.getElementById('cvs-in');
+                const cvsOut = document.getElementById('cvs-out');
+
+                // Route Mouse Events for Input Canvas
+                cvsIn.addEventListener('mousedown', (e) => {
+                    if (e.shiftKey || e.button === 1 || e.button === 2) ViewportController.startPan(e);
+                    else InputController.onMouseDown(e);
+                });
+                cvsIn.addEventListener('mousemove', (e) => {
+                    if (ViewportController.isPanning) ViewportController.pan(e);
+                    else InputController.onMouseMove(e);
+                });
+                cvsIn.addEventListener('wheel', ViewportController.handleWheel, {passive: false});
+
+                // Route Mouse Events for Output Canvas
+                cvsOut.addEventListener('mousedown', (e) => {
+                    if (e.shiftKey || e.button === 0 || e.button === 1 || e.button === 2) ViewportController.startPan(e);
+                });
+                cvsOut.addEventListener('mousemove', (e) => {
+                    if (ViewportController.isPanning) ViewportController.pan(e);
+                });
+                cvsOut.addEventListener('wheel', ViewportController.handleWheel, {passive: false});
+
+                // Global Mouse Up
+                window.addEventListener('mouseup', (e) => {
+                    InputController.onMouseUp(e);
+                    ViewportController.endPan(e);
+                });
+                
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    document.documentElement.classList.add('dark');
+                    document.getElementById('icon-moon').classList.add('hidden');
+                    document.getElementById('icon-sun').classList.remove('hidden');
+                    State.updateColors();
+                }
+            },
+            
+            toggleTheme() {
+                document.documentElement.classList.toggle('dark');
+                document.getElementById('icon-moon').classList.toggle('hidden');
+                document.getElementById('icon-sun').classList.toggle('hidden');
+                State.updateColors();
+                Render.all(); 
+                KernelController.refresh(); 
+            },
+
+            updatePlayBtn(isPlaying) {
+                const btn = document.getElementById('btn-play');
+                if(isPlaying) {
+                    btn.innerHTML = `<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg><span>Pause</span>`;
+                } else {
+                    btn.innerHTML = `<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg><span>Play</span>`;
+                }
+            },
+            
+            setStatus(text, colorClass) {
+                const badge = document.getElementById('status-badge');
+                badge.className = `px-2 py-0.5 rounded font-medium ${colorClass} bg-surface border border-[var(--border)]`;
+                badge.innerText = text;
+            },
+
+            updateStats(pass, pixelIdx) {
+                let totalPasses = State.anim.macroDef ? State.anim.macroDef.length : 0;
+                document.getElementById('stat-pass').innerText = `${pass}/${totalPasses}`;
+                document.getElementById('stat-pixel').innerText = `${pixelIdx}/${State.rows * State.cols}`;
+            },
+
+            updateZoomLabel() {
+                document.getElementById('lbl-zoom').innerText = `${Math.round(State.viewport.zoom * 100)}%`;
+            },
+
+            updateTrace(logData, opType, srcGrid, r, c) {
+                const contImg = document.getElementById('trace-img');
+                const contK = document.getElementById('trace-kernel');
+                const sym = document.getElementById('trace-op-symbol');
+                const cond = document.getElementById('trace-condition');
+                const res = document.getElementById('trace-result');
+                
+                contImg.style.gridTemplateColumns = `repeat(${State.kernelSize}, 1fr)`;
+                contK.style.gridTemplateColumns = `repeat(${State.kernelSize}, 1fr)`;
+                contImg.innerHTML = '';
+                contK.innerHTML = '';
+                
+                let kCenter = Math.floor(State.kernelSize / 2);
+                
+                for(let kr=0; kr<State.kernelSize; kr++) {
+                    for(let kc=0; kc<State.kernelSize; kc++) {
+                        let kVal = State.kernelGrid[kr][kc];
+                        
+                        let ir = r + kr - kCenter;
+                        let ic = c + kc - kCenter;
+                        let inVal = (ir >= 0 && ir < State.rows && ic >= 0 && ic < State.cols) ? srcGrid[ir][ic] : 0;
+                        
+                        let d1 = document.createElement('div');
+                        d1.className = `w-4 h-4 text-[8px] flex items-center justify-center ${inVal ? 'bg-primary text-white' : 'bg-surface text-text-muted'}`;
+                        d1.innerText = inVal;
+                        contImg.appendChild(d1);
+                        
+                        let d2 = document.createElement('div');
+                        d2.className = `w-4 h-4 text-[8px] flex items-center justify-center ${kVal===1 ? 'bg-primary text-white' : (kVal===-1 ? 'bg-red-500 text-white' : 'bg-surface text-text-muted')}`;
+                        d2.innerText = kVal;
+                        contK.appendChild(d2);
+                    }
+                }
+
+                if(opType === 'erode') { sym.innerText = '⊃?'; cond.innerText = 'Does Img completely contain Kernel?'; }
+                if(opType === 'dilate') { sym.innerText = '∩?'; cond.innerText = 'Does Kernel hit any Img pixel?'; }
+                if(opType === 'hitmiss') { sym.innerText = '⊛?'; cond.innerText = 'Exact match of 1 and -1?'; }
+                
+                res.className = `w-6 h-6 rounded flex items-center justify-center text-white text-xs font-bold ${logData.match ? 'bg-green-500' : 'bg-red-500'}`;
+                res.innerText = logData.match ? '1' : '0';
+            }
+        };
+
+        const InputController = {
+            isDrawing: false,
+            drawVal: 1,
+
+            onMouseDown(e) {
+                if(State.anim.playing) Engine.stop();
+                Utils.saveHistory();
+                InputController.isDrawing = true;
+                
+                const rect = document.getElementById('cvs-in').getBoundingClientRect();
+                const c = Math.floor((e.clientX - rect.left - Render.layout.offX) / Render.layout.cellSz);
+                const r = Math.floor((e.clientY - rect.top - Render.layout.offY) / Render.layout.cellSz);
+                
+                // Smart toggle: determine draw or erase based on the first clicked pixel
+                if (r >= 0 && r < State.rows && c >= 0 && c < State.cols) {
+                    InputController.drawVal = State.inputGrid[r][c] === 1 ? 0 : 1;
+                    InputController.paint(e);
+                }
+            },
+            onMouseMove(e) {
+                if(InputController.isDrawing) InputController.paint(e);
+            },
+            onMouseUp() {
+                InputController.isDrawing = false;
+            },
+            paint(e) {
+                const rect = document.getElementById('cvs-in').getBoundingClientRect();
+                const c = Math.floor((e.clientX - rect.left - Render.layout.offX) / Render.layout.cellSz);
+                const r = Math.floor((e.clientY - rect.top - Render.layout.offY) / Render.layout.cellSz);
+                
+                if (r >= 0 && r < State.rows && c >= 0 && c < State.cols) {
+                    State.inputGrid[r][c] = InputController.drawVal;
+                    Render.grid(Render.ctxIn, State.inputGrid);
+                }
+            },
+            clear() {
+                Utils.saveHistory();
+                State.inputGrid = Utils.createGrid(State.rows, State.cols);
+                Engine.stop();
+                Render.all();
+            },
+            addNoise() {
+                Utils.saveHistory();
+                for(let r=0; r<State.rows; r++){
+                    for(let c=0; c<State.cols; c++){
+                        if(Math.random() < 0.1) State.inputGrid[r][c] = State.inputGrid[r][c] === 1 ? 0 : 1;
+                    }
+                }
+                Render.grid(Render.ctxIn, State.inputGrid);
+            },
+            undo() {
+                if(State.history.length > 0) {
+                    const h = State.history.pop();
+                    if(h.r !== State.rows || h.c !== State.cols) {
+                        this.changeGridSize(h.c, h.r, false);
+                    }
+                    Utils.copyGrid(h.data, State.inputGrid);
+                    Render.grid(Render.ctxIn, State.inputGrid);
+                }
+            },
+            applyGridSize() {
+                const w = parseInt(document.getElementById('inp-cols').value) || 20;
+                const h = parseInt(document.getElementById('inp-rows').value) || 20;
+                this.changeGridSize(w, h, true);
+            },
+            changeGridSize(cols, rows, saveHist=true) {
+                if(saveHist) Utils.saveHistory();
+                
+                State.cols = Math.max(5, Math.min(150, cols));
+                State.rows = Math.max(5, Math.min(150, rows));
+                
+                document.getElementById('inp-cols').value = State.cols;
+                document.getElementById('inp-rows').value = State.rows;
+                document.getElementById('lbl-grid-size').innerText = `${State.cols}x${State.rows}`;
+                
+                let old = State.inputGrid;
+                State.inputGrid = Utils.createGrid(State.rows, State.cols);
+                State.outputGrid = Utils.createGrid(State.rows, State.cols);
+                State.tempGrid1 = Utils.createGrid(State.rows, State.cols);
+                State.tempGrid2 = Utils.createGrid(State.rows, State.cols);
+                
+                if(old && old.length > 0) {
+                    let minR = Math.min(old.length, State.rows);
+                    let minC = Math.min(old[0].length, State.cols);
+                    for(let r=0; r<minR; r++)
+                        for(let c=0; c<minC; c++)
+                            State.inputGrid[r][c] = old[r][c];
+                }
+                
+                Engine.stop(); 
+                ViewportController.reset();
+            },
+            loadPreset(shape) {
+                Utils.saveHistory();
+                State.inputGrid = Utils.createGrid(State.rows, State.cols);
+                
+                let midR = Math.floor(State.rows/2);
+                let midC = Math.floor(State.cols/2);
+                let qr = Math.floor(State.rows/4);
+                let qc = Math.floor(State.cols/4);
+
+                if(shape === 'Square') {
+                    for(let r=qr; r<State.rows-qr; r++)
+                        for(let c=qc; c<State.cols-qc; c++)
+                            if(r<midR-2 || r>midR+2 || c<midC-2 || c>midC+2) State.inputGrid[r][c] = 1;
+                }
+                else if(shape === 'Cross') {
+                    for(let r=qr; r<State.rows-qr; r++)
+                        for(let c=qc; c<State.cols-qc; c++)
+                            if(Math.abs(r-midR)<2 || Math.abs(c-midC)<2) State.inputGrid[r][c] = 1;
+                }
+                else if(shape === 'T') {
+                    for(let r=qr; r<qr+3; r++)
+                        for(let c=qc; c<State.cols-qc; c++) if(r<State.rows && c<State.cols) State.inputGrid[r][c] = 1;
+                    for(let r=qr+3; r<State.rows-qr; r++)
+                        for(let c=midC-1; c<=midC+1; c++) if(r<State.rows && c<State.cols) State.inputGrid[r][c] = 1;
+                }
+                else if(shape === 'Circle') {
+                    let rSq = Math.min(midR-qr, midC-qc) * Math.min(midR-qr, midC-qc);
+                    for(let r=0; r<State.rows; r++)
+                        for(let c=0; c<State.cols; c++)
+                            if(Math.pow(r-midR,2) + Math.pow(c-midC,2) <= rSq) State.inputGrid[r][c] = 1;
+                }
+                else if(shape === 'Text') { 
+                     for(let r=qr; r<State.rows-qr; r++){
+                         if(r<State.rows && qc<State.cols) State.inputGrid[r][qc] = 1; 
+                         if(r<State.rows && State.cols-qc-1>=0) State.inputGrid[r][State.cols-qc-1] = 1;
+                     }
+                     for(let c=qc; c<State.cols-qc; c++) {
+                         if(qr<State.rows && c<State.cols) State.inputGrid[qr][c] = 1;
+                         if(midR<State.rows && c<State.cols) State.inputGrid[midR][c] = 1;
+                     }
+                }
+                Engine.stop();
+                Render.grid(Render.ctxIn, State.inputGrid);
+            },
+            copyOutputToInput() {
+                Utils.saveHistory();
+                Utils.copyGrid(State.outputGrid, State.inputGrid);
+                Engine.stop();
+                Render.all();
+            }
+        };
+
+        const KernelController = {
+            init() {
+                this.changeSize(3);
+                this.loadPreset('square');
+            },
+            changeSize(val) {
+                State.kernelSize = parseInt(val);
+                this.reset();
+            },
+            reset() {
+                State.kernelGrid = Utils.createGrid(State.kernelSize, State.kernelSize, 0); 
+                Engine.stop();
+                this.refresh();
+            },
+            loadPreset(type) {
+                State.kernelGrid = Utils.createGrid(State.kernelSize, State.kernelSize, 0);
+                let mid = Math.floor(State.kernelSize / 2);
+                
+                for(let r=0; r<State.kernelSize; r++) {
+                    for(let c=0; c<State.kernelSize; c++) {
+                        if (type === 'square') State.kernelGrid[r][c] = 1;
+                        else if (type === 'cross') { if(r===mid || c===mid) State.kernelGrid[r][c] = 1; }
+                        else if (type === 'hline') { if(r===mid) State.kernelGrid[r][c] = 1; }
+                        else if (type === 'vline') { if(c===mid) State.kernelGrid[r][c] = 1; }
+                        else if (type === 'diamond') { if(Math.abs(r-mid) + Math.abs(c-mid) <= mid) State.kernelGrid[r][c] = 1; }
+                        else if (type === 'disk') { if(Math.pow(r-mid,2) + Math.pow(c-mid,2) <= mid*mid) State.kernelGrid[r][c] = 1; }
+                    }
+                }
+                
+                if(type === 'hitmiss_corner') {
+                    if(State.kernelSize !== 3) { document.getElementById('k-size-select').value = "3"; this.changeSize(3); }
+                    State.kernelGrid = [[0, -1, -1], [1, 1, -1], [0, 1, 0]]; 
+                }
+                else if(type === 'hitmiss_endpoint') {
+                    if(State.kernelSize !== 3) { document.getElementById('k-size-select').value = "3"; this.changeSize(3); }
+                    State.kernelGrid = [[-1, -1, -1], [-1, 1, -1], [0, 1, 0]]; 
+                }
+
+                Engine.stop();
+                this.refresh();
+            },
+            cycleCell(r, c) {
+                let v = State.kernelGrid[r][c];
+                State.kernelGrid[r][c] = v === 1 ? -1 : (v === -1 ? 0 : 1);
+                Engine.stop();
+                this.refresh();
+            },
+            refresh() {
+                Render.kernelEditor();
+            }
+        };
+
+        const IOManager = {
+            handleFileUpload(e) {
+                const file = e.target.files[0];
+                if(!file) return;
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        
+                        let w = img.width;
+                        let h = img.height;
+                        
+                        let keepOriginal = confirm(`Ảnh kích thước ${w}x${h} pixel.\n\nNhấn [OK] để đổi kích thước lưới Canvas theo ảnh gốc.\nNhấn [Cancel] để bóp ảnh nhét vừa lưới hiện tại (${State.cols}x${State.rows}).`);
+                        
+                        let targetCols = State.cols;
+                        let targetRows = State.rows;
+
+                        if (keepOriginal) {
+                            if (w > 150 || h > 150) {
+                                let ratio = Math.min(150/w, 150/h);
+                                targetCols = Math.floor(w*ratio);
+                                targetRows = Math.floor(h*ratio);
+                                alert(`Ảnh quá lớn để render điểm ảnh. Đã tự động thu về ${targetCols}x${targetRows} để tránh lag trình duyệt.`);
+                            } else {
+                                targetCols = w;
+                                targetRows = h;
+                            }
+                            InputController.changeGridSize(targetCols, targetRows, true);
+                        } else {
+                            Utils.saveHistory();
+                        }
+                        
+                        const oc = document.createElement('canvas');
+                        oc.width = targetCols;
+                        oc.height = targetRows;
+                        const octx = oc.getContext('2d');
+                        octx.drawImage(img, 0, 0, targetCols, targetRows);
+                        
+                        const imgData = octx.getImageData(0, 0, targetCols, targetRows).data;
+                        
+                        State.inputGrid = Utils.createGrid(targetRows, targetCols);
+                        
+                        for (let i = 0; i < imgData.length; i += 4) {
+                            let gray = 0.299*imgData[i] + 0.587*imgData[i+1] + 0.114*imgData[i+2];
+                            let c = (i / 4) % targetCols;
+                            let r = Math.floor((i / 4) / targetCols);
+                            State.inputGrid[r][c] = gray < 128 ? 1 : 0; 
+                        }
+                        Render.all();
+                        Engine.stop();
+                    }
+                    img.src = event.target.result;
+                    document.getElementById('file-upload').value = ''; 
+                }
+                reader.readAsDataURL(file);
+            },
+            exportResult() {
+                const link = document.createElement('a');
+                link.download = 'morphology_output.png';
+                link.href = document.getElementById('cvs-out').toDataURL();
+                link.click();
+            },
+            exportKernel() {
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(State.kernelGrid));
+                const link = document.createElement('a');
+                link.setAttribute("href", dataStr);
+                link.setAttribute("download", "kernel.json");
+                link.click();
+            }
+        };
+
+        // ==========================================
+        // 9. BOOTSTRAP
+        // ==========================================
+        window.onload = () => {
+            UI.init();
+            InputController.changeGridSize(20, 20, false);
+            InputController.loadPreset('T');
+            KernelController.init();
+            Engine.selectAlgorithm('erosion');
+            
+            document.getElementById('cvs-in').oncontextmenu = () => false;
+            document.getElementById('cvs-out').oncontextmenu = () => false;
+        };
+
+    </script>
+</body>
+</html>
